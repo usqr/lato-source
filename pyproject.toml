@@ -1,0 +1,56 @@
+[project]
+name = "lato-var"
+version = "0.1.0"
+description = "Build and test pipeline for the LatoVar variable fonts"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fonttools[ufo,lxml,unicode,woff,interpolatable]>=4.60",
+    "ufoLib2>=0.17",
+    "fontc>=0.3",
+    "uharfbuzz>=0.50",
+    "freetype-py>=2.3",
+    "pillow>=11",
+    "numpy>=2",
+]
+
+[dependency-groups]
+test = [
+    "pytest>=8",
+    "opentype-sanitizer>=9.2",
+    "fontbakery>=1.0",
+]
+dev = ["ruff>=0.8"]
+
+[tool.uv]
+package = false
+default-groups = ["test", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tools/latovar"]
+markers = [
+    "font: needs the built LatoVar fonts (run the build first)",
+    "visual: renders glyphs and compares images",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["tools/old", "tools/*.vfpy", "tools/00_mgr.py", "tools/03_build_lato_fontmake.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+extraPaths = ["tools/latovar"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["design_fixes", "hinting",
+    "pipeline", "config", "finalize", "fl9_run", "preflight", "proof", "reference",
+    "conftest", "known_issues", "test_font_parity", "test_font_shaping", "test_font_visual",
+    "test_pipeline_units",
+]

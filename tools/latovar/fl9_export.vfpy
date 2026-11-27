@@ -1,0 +1,83 @@
+"""FontLab 9 step of the LatoVar pipeline. FontLab runs this file, not Python.
+
+The script reads build/LatoVar/work/fl9-job.json (written by fl9_run.py).
+For each job it opens the VFJ, exports the profiles to the job folders,
+closes the font without a save, and then quits FontLab.
+The VFJ sources do not change.
+"""
+
+import json
+import os
+import traceback
+
+from fontlab import ExportControl, flPreferences, flWorkspace
+from PythonQt import Qt, QtCore, QtGui
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+JOB = os.path.join(HERE, "..", "..", "build", "LatoVar", "work", "fl9-job.json")
+
+
+class Log:
+    def __init__(self, path):
+        self.file = open(path, "w")
+
+    def __call__(self, text):
+        self.file.write(text + "\n")
+        self.file.flush()
+
+    def close(self):
+        self.file.close()
+
+
+def export(fp, profile, dest, content):
+    pref = flPreferences()
+    if not os.path.isdir(dest):
+        os.makedirs(dest)
+    ec = ExportControl()
+    ec.init()
+    ec.load()
+    ec.profileName = profile
+    ec.destinationMode = pref.DestinationFolder
+    ec.conflictMode = pref.ConflictOverwrite
+    ec.contentMode = getattr(pref, content)
+    ec.destinationFolder = dest
+    ec.groupProfiles = False
+    ec.groupFamily = False
+    flWorkspace.instance().exportFont(fp, ec)
+
+
+def run_job(job, log):
+    ws = flWorkspace.instance()
+    ws.mainWindow.loadFont(job["vfj"])
+    fp = ws.currentPackage
+    log("opened %s masters=%s" % (fp.path, list(fp.masters)))
+    try:
+        for step in job["exports"]:
+            export(fp, step["profile"], step["dest"], step["content"])
+            log("exported %s -> %s" % (step["profile"], step["dest"]))
+    finally:
+        fp.close(False)  # without a save, also after an error, so FontLab can quit
+
+
+def quit_fontlab():
+    main = flWorkspace.instance().mainWindow
+    pattern = QtCore.QRegExp("Quit|Exit", Qt.Qt.CaseInsensitive)
+    main.findChildren(QtGui.QAction, pattern)[0].trigger()
+
+
+def main():
+    with open(JOB) as f:
+        spec = json.load(f)
+    log = Log(spec["log"])
+    try:
+        for job in spec["jobs"]:
+            run_job(job, log)
+        log("DONE")
+    except Exception:
+        log("FAILED\n" + traceback.format_exc())
+    finally:
+        log.close()
+        quit_fontlab()
+
+
+main()

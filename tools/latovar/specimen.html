@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LatoVar specimen</title>
+<style>
+  @font-face { font-family: "LatoVar"; src: url("../fonts/LatoVar[wght].woff2") format("woff2"); font-weight: 100 900; font-style: normal; }
+  @font-face { font-family: "LatoVar"; src: url("../fonts/LatoVar-Italic[wght].woff2") format("woff2"); font-weight: 100 900; font-style: italic; }
+  :root { color-scheme: light dark; --muted: #888; }
+  body { font-family: "LatoVar", system-ui; margin: 2rem; line-height: 1.25; }
+  h2 { font-weight: 700; font-size: 1rem; margin: 2.5rem 0 .5rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .row { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; align-items: baseline; font-size: 2rem; }
+  .row > span:first-child { font-size: .8rem; color: var(--muted); font-style: normal; font-weight: 400; }
+  .axis { font-size: 4rem; animation: sweep 6s ease-in-out infinite alternate; }
+  @keyframes sweep { from { font-weight: 100; } to { font-weight: 900; } }
+  @media (prefers-reduced-motion: reduce) { .axis { animation: none; } }
+  .feat { font-size: 1.5rem; }
+  .sizes p { margin: .2rem 0; }
+</style>
+</head>
+<body>
+<h1 style="font-weight:900">LatoVar</h1>
+
+<h2>Axis sweep (wght 100–900)</h2>
+<p class="axis">Hamburgefonstiv</p>
+<p class="axis" style="font-style:italic">Hamburgefonstiv</p>
+
+<h2>Named instances — upright</h2>
+<div class="row" style="font-weight:100"><span>100 Hairline</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:200"><span>200 Thin</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:300"><span>300 Light</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:400"><span>400 Regular</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:500"><span>500 Medium</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:600"><span>600 Semibold</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:700"><span>700 Bold</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:800"><span>800 Heavy</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-weight:900"><span>900 Black</span><span>Hamburgefonstiv AVATAR</span></div>
+
+<h2>Named instances — italic</h2>
+<div class="row" style="font-style:italic;font-weight:100"><span>100 Hairline</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-style:italic;font-weight:400"><span>400 Italic</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-style:italic;font-weight:700"><span>700 Bold</span><span>Hamburgefonstiv AVATAR</span></div>
+<div class="row" style="font-style:italic;font-weight:900"><span>900 Black</span><span>Hamburgefonstiv AVATAR</span></div>
+
+<h2>Scripts and languages</h2>
+<p class="feat" lang="pl">Zażółć gęślą jaźń — Łódź, Gdańsk, Kraków</p>
+<p class="feat" lang="vi">Tiếng Việt: Đặng Thị Ngọc Hằng</p>
+<p class="feat" lang="ru">Съешь же ещё этих мягких французских булок</p>
+<p class="feat" lang="sr">Српски (locl): бгдпт — <span lang="ru">бгдпт</span></p>
+<p class="feat" lang="el">Ξεσκεπάζω την ψυχοφθόρα βδελυγμία</p>
+<p class="feat">IPA: [ˈfoʊnətɪks ˌɪntərˈnæʃənəl ʔ ɬ ʃ ʒ]</p>
+<p class="feat">Combining marks: a&#x0301; e&#x0323;&#x0302; n&#x0303; s&#x0326; ж&#x0306;</p>
+
+<h2>OpenType features</h2>
+<p class="feat">liga: fi fl ffi ffl — <span style="font-feature-settings:'liga' 0">fi fl ffi ffl</span> (off)</p>
+<p class="feat">frac: <span style="font-feature-settings:'frac'">1/2 3/4 15/16</span> · sups: <span style="font-feature-settings:'sups'">H2O x2</span> · sinf: <span style="font-feature-settings:'sinf'">H2O</span></p>
+<p class="feat">onum: <span style="font-feature-settings:'onum'">0123456789</span> · tnum: <span style="font-feature-settings:'tnum'">1111 0000</span> · case: <span style="font-feature-settings:'case'">(H-[O]-H)</span></p>
+<p class="feat">ss01–ss07:
+  <span style="font-feature-settings:'ss01'">ss01 agIl</span> ·
+  <span style="font-feature-settings:'ss02'">ss02 agIl</span> ·
+  <span style="font-feature-settings:'ss03'">ss03 agIl</span> ·
+  <span style="font-feature-settings:'ss04'">ss04 agIl</span> ·
+  <span style="font-feature-settings:'ss05'">ss05 agIl</span> ·
+  <span style="font-feature-settings:'ss06'">ss06 бгдпт</span> ·
+  <span style="font-feature-settings:'ss07'">ss07 agIl</span></p>
+
+<h2>Text sizes (hinting in use below about 16 px)</h2>
+<div class="sizes">
+  <p style="font-size:10px">10 px — The quick brown fox jumps over the lazy dog. 0123456789</p>
+  <p style="font-size:12px">12 px — The quick brown fox jumps over the lazy dog. 0123456789</p>
+  <p style="font-size:14px">14 px — The quick brown fox jumps over the lazy dog. 0123456789</p>
+  <p style="font-size:16px">16 px — The quick brown fox jumps over the lazy dog. 0123456789</p>
+  <p style="font-size:12px;font-weight:700">12 px Bold — The quick brown fox jumps over the lazy dog.</p>
+  <p style="font-size:12px;font-style:italic">12 px Italic — The quick brown fox jumps over the lazy dog.</p>
+</div>
+</body>
+</html>

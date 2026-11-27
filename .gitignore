@@ -139,3 +139,7 @@ venv.bak/
 *(Autosaved)*
 
 *.vfc
+# LatoVar pipeline output
+build/LatoVar/
+tests/visual/diff/
+.playwright-mcp/
