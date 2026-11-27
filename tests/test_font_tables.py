@@ -1,0 +1,148 @@
+"""Technical tests of the built LatoVar fonts: tables, names, style bits, coverage."""
+
+import re
+import subprocess
+import sys
+
+import pytest
+from fontTools.ttLib import TTFont
+from fontTools.varLib.models import normalizeValue, piecewiseLinearMap
+
+from config import WEIGHTS
+from conftest import source_unicodes
+from finalize import SMART_DROPOUT, ps_name, style_name
+
+pytestmark = pytest.mark.font
+
+AVAR = {100: 0, 200: 100, 300: 250, 400: 540, 500: 600, 600: 666, 700: 780, 800: 880, 900: 1000}
+REQUIRED = {"fvar", "gvar", "avar", "STAT", "HVAR", "MVAR", "GSUB", "GPOS", "GDEF", "gasp"}
+
+
+def test_required_tables(font):
+    assert REQUIRED <= set(font.keys())
+
+
+def test_weight_axis(font):
+    (axis,) = font["fvar"].axes
+    assert (axis.axisTag, axis.minValue, axis.maxValue) == ("wght", 100, 900)
+
+
+def test_avar_matches_designspace_map(font):
+    """Map each user weight through fvar and avar, and compare with the design value.
+
+    The full version has the default at 400, so the normalized values are not
+    the same as in the Lite version. The design value is normalized with the
+    design value of the default weight.
+    """
+    axis = font["fvar"].axes[0]
+    user_axis = (axis.minValue, axis.defaultValue, axis.maxValue)
+    design_axis = tuple(AVAR[int(v)] for v in user_axis)
+    segments = font["avar"].segments["wght"]
+    for user, design in AVAR.items():
+        got = piecewiseLinearMap(normalizeValue(user, user_axis), segments)
+        expected = normalizeValue(design, design_axis)
+        assert abs(got - expected) < 2e-3, f"avar maps {user} to {got}, not {expected}"
+
+
+def test_named_instances(font, style):
+    names = font["name"]
+    found = [
+        (
+            inst.coordinates["wght"],
+            names.getDebugName(inst.subfamilyNameID),
+            names.getDebugName(inst.postscriptNameID),
+        )
+        for inst in font["fvar"].instances
+    ]
+    expected = [
+        (w, style_name(n, style.italic), ps_name(n, style.italic, style.family)) for w, n in WEIGHTS
+    ]
+    assert found == expected
+
+
+def test_family_names_use_latovar(style, font):
+    names = font["name"]
+    family = names.getDebugName(16) or names.getDebugName(1)
+    assert family == style.family
+    for name_id in (1, 3, 4, 6, 16, 25):
+        text = names.getDebugName(name_id)
+        if text:
+            assert re.search(r"\bLato(?!Var)", text) is None, f"name {name_id}: {text}"
+
+
+def test_postscript_names_are_valid(font):
+    for record in font["name"].names:
+        if record.nameID == 6 or record.nameID >= 256 and "-" in record.toUnicode():
+            text = record.toUnicode()
+            assert len(text) <= 63 and re.fullmatch(r"[\x21-\x7e]+", text), text
+            assert not set(text) & set("[](){}<>/%"), text
+
+
+def test_no_mac_name_records(font):
+    assert not [r for r in font["name"].names if r.platformID == 1]
+
+
+def test_stat_covers_every_instance(font):
+    stat = font["STAT"].table
+    tags = [a.AxisTag for a in stat.DesignAxisRecord.Axis]
+    assert tags == ["wght", "ital"]
+    wght_values = {v.Value for v in stat.AxisValueArray.AxisValue if v.AxisIndex == 0}
+    assert {inst.coordinates["wght"] for inst in font["fvar"].instances} <= wght_values
+
+
+def test_stat_italic_value(font, style):
+    ital = [v for v in font["STAT"].table.AxisValueArray.AxisValue if v.AxisIndex == 1]
+    assert len(ital) == 1 and ital[0].Value == (1 if style.italic else 0)
+    if not style.italic:
+        assert ital[0].Format == 3 and ital[0].LinkedValue == 1
+
+
+def test_style_bits(font, style):
+    selection, angle = font["OS/2"].fsSelection, font["post"].italicAngle
+    assert bool(selection & 1) == style.italic
+    assert bool(font["head"].macStyle & 2) == style.italic
+    assert (angle < 0) if style.italic else angle == 0
+    assert font["OS/2"].usWeightClass == int(font["fvar"].axes[0].defaultValue)
+
+
+def test_coverage_matches_source(font, style):
+    cmap = set(font.getBestCmap())
+    missing = source_unicodes(style.vfj) - cmap - {0x0000, 0x000D}
+    assert not missing, sorted(hex(c) for c in missing)[:20]
+
+
+def test_glyph_count_matches_reference(font, reference):
+    assert len(font.getGlyphOrder()) == len(reference.getGlyphOrder())
+
+
+def test_hinting_present(font):
+    for tag in ("fpgm", "prep", "cvt "):
+        assert tag in font, f"{tag} missing"
+    glyf = font["glyf"]
+    hinted = sum(
+        1
+        for g in font.getGlyphOrder()
+        if getattr(glyf[g], "program", None) and glyf[g].program.getBytecode()
+    )
+    assert hinted / len(font.getGlyphOrder()) > 0.5
+    assert font["gasp"].gaspRange.get(0xFFFF) == 0x0F
+    assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
+
+
+@pytest.mark.parametrize("ext", ["ttf", "woff2"])
+def test_ots_sanitizer_accepts_font(style, ext):
+    """Chrome and Firefox reject fonts that OTS rejects."""
+    path = style.ttf if ext == "ttf" else style.woff2
+    result = subprocess.run(
+        [sys.executable, "-m", "ots", str(path)], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_woff2_has_same_tables(style):
+    ttf, woff2 = TTFont(style.ttf), TTFont(style.woff2)
+    assert woff2.flavor == "woff2"
+    assert set(woff2.keys()) == set(ttf.keys())
+    for tag in ("GPOS", "GSUB", "gvar", "fvar", "name", "fpgm", "prep"):
+        assert woff2.getTableData(tag) == ttf.getTableData(tag), tag
+    assert woff2.getGlyphOrder() == ttf.getGlyphOrder()
