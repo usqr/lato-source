@@ -1,3 +1,20 @@
+# LatoVar (lato-var)
+
+LatoVar is a variable font version of Lato with a `wght` axis (100–900), made
+from the Lato 3 FontLab sources in this repository. This repository is a fork
+of [latofonts/lato-source](https://github.com/latofonts/lato-source).
+
+- Pipeline and usage: [docs/LatoVar.md](docs/LatoVar.md)
+- Tests and findings: [docs/testing.md](docs/testing.md)
+
+> Note: "Lato" is a Reserved Font Name under the SIL Open Font License. The
+> name "LatoVar" contains it. Before you distribute LatoVar fonts, make sure
+> that the name is permitted for your use.
+
+The original README of the Lato sources follows.
+
+---
+
 # Sources for the Lato font family
 
 - Version 3.100.dev2; Latin+Cyrillic+Greek+IPA opensource
