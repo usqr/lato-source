@@ -146,3 +146,11 @@ def test_woff2_has_same_tables(style):
     for tag in ("GPOS", "GSUB", "gvar", "fvar", "name", "fpgm", "prep"):
         assert woff2.getTableData(tag) == ttf.getTableData(tag), tag
     assert woff2.getGlyphOrder() == ttf.getGlyphOrder()
+
+
+LEGAL = {0, 7, 13}  # copyright, trademark and license text keep the original name
+
+
+def test_only_legal_names_contain_lato_without_var(font):
+    found = {r.nameID for r in font["name"].names if re.search(r"Lato(?!Var)", r.toUnicode())}
+    assert found <= LEGAL, f"name IDs with 'Lato' but not 'LatoVar': {sorted(found - LEGAL)}"

@@ -71,9 +71,19 @@ def stat_axes(italic: bool) -> list[dict]:
     ]
 
 
+def description(family: str = FAMILY) -> str:
+    """Name ID 10. The original text of the sources describes Lato, not this font."""
+    return (
+        f"{family} is a variable font (weight axis 100-900) based on the typeface family "
+        "by Lukasz Dziedzic, with FontLab 9 TrueType hinting. It is a modified version "
+        "under the SIL Open Font License."
+    )
+
+
 def set_names(font: TTFont, italic: bool, version: str, family: str = FAMILY) -> None:
     table = font["name"]
     table.removeNames(platformID=1)
+    table.setName(description(family), 10, 3, 1, 0x409)
     for name_id in (1, 2, 3, 4, 6, 16, 17, 25):
         table.removeNames(nameID=name_id)
     default = weight_name(font["fvar"].axes[0].defaultValue)

@@ -160,6 +160,11 @@ def test_finalize_renames_and_sets_italic_bits(tmp_path):
     assert "Lato" not in {r.toUnicode() for r in names.names}
 
 
+def test_finalize_replaces_the_lato_description(tmp_path):
+    font = finalize.finalize(tiny_vf(tmp_path / "vf.ttf"), UPRIGHT)
+    assert font["name"].getDebugName(10).startswith("LatoVar is a variable font")
+
+
 def test_add_smart_dropout_runs_once(tmp_path):
     font = TTFont(tiny_vf(tmp_path / "vf.ttf"))
     font["prep"] = newTable("prep")
