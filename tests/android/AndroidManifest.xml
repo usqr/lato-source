@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="latovar.probe">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+  <!-- debuggable: "adb run-as" must read the rendered image. -->
+  <application android:label="LatoVar probe" android:debuggable="true"/>
+  <instrumentation android:name="latovar.probe.Probe" android:targetPackage="latovar.probe"/>
+</manifest>

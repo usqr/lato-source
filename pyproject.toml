@@ -31,6 +31,7 @@ pythonpath = ["tools/latovar"]
 markers = [
     "font: needs the built LatoVar fonts (run the build first)",
     "visual: renders glyphs and compares images",
+    "android: renders in an Android emulator (needs the Android SDK and a JDK)",
 ]
 
 [tool.ruff]
@@ -50,7 +51,7 @@ extraPaths = ["tools/latovar"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["design_fixes", "hinting",
-    "pipeline", "config", "finalize", "fl9_run", "preflight", "proof", "reference",
+    "android", "pipeline", "config", "finalize", "fl9_run", "preflight", "proof", "reference",
     "conftest", "known_issues", "test_font_parity", "test_font_shaping", "test_font_visual",
     "test_pipeline_units",
 ]
