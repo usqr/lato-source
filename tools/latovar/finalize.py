@@ -1,7 +1,7 @@
 """Turn the hinted FontLab VF into the LatoVar release fonts.
 
-The step keeps outlines, OpenType Layout and the FontLab hinting. It adds
-minimum-distance links to the hinting (see hinting.py). It writes names for
+The step keeps outlines, OpenType Layout and the FontLab y hinting. It removes
+the x hinting and adds minimum-distance links (see hinting.py). It writes names for
 the family of the style, a STAT table that links upright and italic, the
 OS/2 and head style bits, and a WOFF2 copy.
 """
@@ -18,6 +18,7 @@ from config import FAMILY, WEIGHTS, Style
 RIBBI = ("Regular", "Bold")
 ELIDABLE = 0x2
 VERSION_TAG = "LatoVar build"
+GASP_GRAY = 0x2
 SMART_DROPOUT = bytes.fromhex("b801ff85b0048d")  # PUSHW 511 SCANCTRL PUSHB 4 SCANTYPE
 
 
@@ -120,6 +121,19 @@ def add_smart_dropout(font: TTFont) -> None:
         prep.fromBytecode(SMART_DROPOUT + code)
 
 
+def add_gasp_gray(font: TTFont) -> None:
+    """Permit grayscale smoothing at all sizes.
+
+    The FontLab 'gasp' does not permit it up to 16 ppem, so Windows GDI shows
+    black-and-white text when ClearType is off.
+    """
+    if "gasp" not in font:
+        return
+    ranges = font["gasp"].gaspRange
+    for ppem in ranges:
+        ranges[ppem] |= GASP_GRAY
+
+
 def strip_names(font: TTFont) -> None:
     for record in font["name"].names:
         text = record.toUnicode()
@@ -146,6 +160,7 @@ def move_default(font: TTFont, weight: int | None) -> TTFont:
 
 def finalize(source: Path, style: Style) -> TTFont:
     font = TTFont(source)
+    print(f"{style.id}: removed x hints from {hinting.remove_x_hints(font)} glyphs")
     links = hinting.add_min_links(font)  # with the FontLab default: the Hairline geometry
     print(f"{style.id}: {links} minimum-distance links")
     font = move_default(font, style.default_weight)
@@ -153,6 +168,7 @@ def finalize(source: Path, style: Style) -> TTFont:
     set_names(font, style.italic, version, style.family)
     set_style_bits(font, style.italic)
     add_smart_dropout(font)
+    add_gasp_gray(font)
     buildStatTable(font, stat_axes(style.italic), elidedFallbackName="Regular", macNames=False)
     font["name"].removeNames(platformID=1)
     font["name"].removeUnusedNames(font)

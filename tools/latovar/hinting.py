@@ -1,4 +1,10 @@
-"""Minimum-distance links for the FontLab 9 TrueType hinting.
+"""Changes to the FontLab 9 TrueType hinting: no x hints, and minimum-distance links.
+
+The x hints: FontLab rounds each vertical stem to full pixels, without shared
+stem widths (the glyph programs use no cvt values). Android (FreeType interpreter v35) obeys
+these hints, so the stems of one line get different widths: at 28 px and wght
+400, H gets 3 px and l gets 2 px. remove_x_hints() removes them and keeps the
+y hints. FreeType v40 ignores almost all x movement.
 
 FontLab rounds the two edges of a thin horizontal stroke to the grid one by
 one (MDAP[1]), without a link between them. At small sizes the two edges can
@@ -23,6 +29,7 @@ from fontTools.varLib import instancer
 MAX_DX = 40  # font units in the Hairline instance
 MAX_DY = 260  # thicker than a Hairline stroke or dot, thinner than a counter
 LIGHTEST = 100
+VECTOR_OPS = ("SPV", "SFV", "SDPV")  # instructions that set vectors, other than SVTCA
 LINK = "MDRP[01100]"  # no rp0 change, keep minimum distance, round
 
 
@@ -139,4 +146,34 @@ def add_min_links(font: TTFont) -> int:
             at = next(i for i, line in enumerate(asm) if line.startswith("IUP"))
             program.fromAssembly(asm[:at] + extra + asm[at:])
             count += len(extra) // 7  # each link has 7 instructions and values
+    return count
+
+
+def without_x(asm: list[str]) -> list[str]:
+    """The program without the parts that start with SVTCA[1], up to the next SVTCA or IUP."""
+    if any(line.startswith(VECTOR_OPS) for line in asm):
+        raise ValueError("the program sets vectors with an instruction other than SVTCA")
+    out, on_x = [], False
+    for line in asm:
+        if line.startswith("SVTCA"):
+            on_x = line.startswith("SVTCA[1]")
+        elif line.startswith("IUP"):
+            on_x = False
+        if not on_x:
+            out.append(line)
+    return out
+
+
+def remove_x_hints(font: TTFont) -> int:
+    """Remove the x hints from all glyph programs. Return the number of changed glyphs."""
+    glyf, count = font["glyf"], 0
+    for name in font.getGlyphOrder():
+        program = getattr(glyf[name], "program", None)
+        if program is None or not program.getBytecode():
+            continue
+        asm = program.getAssembly()
+        kept = without_x(asm)
+        if len(kept) < len(asm):
+            program.fromAssembly(kept)
+            count += 1
     return count

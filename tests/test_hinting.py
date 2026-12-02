@@ -1,5 +1,6 @@
 """Unit tests for hinting.py. No build necessary."""
 
+import pytest
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables.ttProgram import Program
@@ -88,3 +89,37 @@ def test_add_min_links_puts_the_link_before_iup():
 def test_add_min_links_keeps_glyphs_without_pairs():
     font = bar_font(ROUND_BOTH)  # points 0 and 1 are on the same edge
     assert hinting.add_min_links(font) == 0
+
+
+def test_remove_x_hints_keeps_y_hints_and_iup():
+    x_part = ["SVTCA[1]", "PUSHB[ ]", "3", "MDAP[1]", "PUSHB[ ]", "2", "SRP0[ ]"]
+    font = bar_font([*ROUND_BOTH[:4], *x_part, *ROUND_BOTH[4:]])
+    expected = bar_font(ROUND_BOTH)["glyf"]["bar"].program.getBytecode()
+    assert hinting.remove_x_hints(font) == 1
+    assert font["glyf"]["bar"].program.getBytecode() == expected
+
+
+def test_remove_x_hints_keeps_iup_after_an_x_part():
+    font = bar_font(["SVTCA[1]", "PUSHB[ ]", "3", "MDAP[1]", "IUP[0]", "IUP[1]"])
+    hinting.remove_x_hints(font)
+    ops = [line.split("\t")[0] for line in font["glyf"]["bar"].program.getAssembly()]
+    assert ops == ["IUP[0]", "IUP[1]"]
+
+
+def test_remove_x_hints_does_not_change_a_glyph_without_x_hints():
+    assert hinting.remove_x_hints(bar_font(ROUND_BOTH)) == 0
+
+
+@pytest.mark.parametrize(
+    "asm",
+    (
+        ["SPVTCA[1]"],
+        ["SFVTCA[1]"],
+        ["SVTCA[1]", "PUSHB[ ]", "1", "0", "SPVTL[0]"],
+        ["SVTCA[1]", "PUSHB[ ]", "1", "0", "SDPVTL[0]"],
+    ),
+)
+def test_remove_x_hints_rejects_other_vector_instructions(asm):
+    """The rule knows only SVTCA. With other vectors it could remove y hints."""
+    with pytest.raises(ValueError, match="vector"):
+        hinting.remove_x_hints(bar_font([*asm, "IUP[0]", "IUP[1]"]))

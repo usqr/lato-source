@@ -15,7 +15,7 @@ INK_LOSS: dict[tuple[str, str], str] = {}
 HINTING = {
     # The min-distance links of tools/latovar/hinting.py fixed the horizontal
     # strokes and dots of the light weights. FontLab 9 does not hint the
-    # diagonal hairlines and the small marks, and FreeType v40 ignores x hints,
+    # diagonal hairlines and the small marks in y, and the fonts have no x hints,
     # so these glyphs still lose ink at wght 100-300 and 9-20 px.
     ("Upr", "wght<=300"): "diagonal hairlines and small marks lose ink",
     ("Ita", "wght<=300"): "diagonal hairlines and small marks lose ink",

@@ -175,6 +175,14 @@ def test_add_smart_dropout_runs_once(tmp_path):
     assert font["prep"].program.getBytecode() == finalize.SMART_DROPOUT + b"\xb0\x01"
 
 
+def test_add_gasp_gray_keeps_the_other_bits(tmp_path):
+    font = TTFont(tiny_vf(tmp_path / "vf.ttf"))
+    font["gasp"] = newTable("gasp")
+    font["gasp"].gaspRange = {16: 0x05, 0xFFFF: 0x0F}
+    finalize.add_gasp_gray(font)
+    assert font["gasp"].gaspRange == {16: 0x07, 0xFFFF: 0x0F}
+
+
 def test_strip_names_removes_trailing_space(tmp_path):
     font = TTFont(tiny_vf(tmp_path / "vf.ttf"))
     font["name"].setName("Copyright text. ", 0, 3, 1, 0x409)

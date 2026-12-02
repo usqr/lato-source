@@ -8,9 +8,10 @@ import pytest
 from fontTools.ttLib import TTFont
 from fontTools.varLib.models import normalizeValue, piecewiseLinearMap
 
+import hinting
 from config import WEIGHTS
 from conftest import source_unicodes
-from finalize import SMART_DROPOUT, ps_name, style_name
+from finalize import GASP_GRAY, SMART_DROPOUT, ps_name, style_name
 
 pytestmark = pytest.mark.font
 
@@ -125,8 +126,61 @@ def test_hinting_present(font):
         if getattr(glyf[g], "program", None) and glyf[g].program.getBytecode()
     )
     assert hinted / len(font.getGlyphOrder()) > 0.5
-    assert font["gasp"].gaspRange.get(0xFFFF) == 0x0F
+    ranges = font["gasp"].gaspRange
+    assert ranges.get(0xFFFF) == 0x0F
+    assert all(flags & GASP_GRAY for flags in ranges.values())
     assert font["prep"].program.getBytecode().startswith(SMART_DROPOUT)
+
+
+X_MOVES = (
+    "MDAP",
+    "MIAP",
+    "MDRP",
+    "MIRP",
+    "MSIRP",
+    "ALIGN",
+    "IP",
+    "SHP",
+    "SHC",
+    "SHZ",
+    "DELTAP",
+    "ISECT",
+    "SCFS",
+)
+
+
+def has_x_hints(asm) -> bool:
+    """The vectors are x at the start of a program, until the first SVTCA."""
+    if any(line.startswith(("SVTCA[1]", *hinting.VECTOR_OPS)) for line in asm):
+        return True
+    start = next((i for i, line in enumerate(asm) if line.startswith("SVTCA")), len(asm))
+    if any(line.startswith(X_MOVES) for line in asm[:start]):
+        return True
+    # FontLab calls only function 0 here. It moves no points.
+    return any(line.startswith("CALL") and asm[i - 1] != "0" for i, line in enumerate(asm[:start]))
+
+
+@pytest.mark.parametrize(
+    ("asm", "expected"),
+    (
+        (["SVTCA[0]", "MDAP[1]", "SVTCA[1]"], True),
+        (["MDAP[1]", "SVTCA[0]"], True),
+        (["MDRP[00000]"], True),
+        (["SVTCA[0]", "SFVTCA[1]"], True),
+        (["PUSHB[ ]", "1", "2", "3", "CALL[ ]"], True),
+        (["PUSHB[ ]", "0", "CALL[ ]", "SVTCA[0]", "MDAP[1]", "IUP[0]"], False),
+    ),
+)
+def test_has_x_hints(asm, expected):
+    assert has_x_hints(asm) is expected
+
+
+def test_no_x_hints(font):
+    """FontLab x hints have no shared stem widths. Android (FreeType v35) obeys them."""
+    glyf = font["glyf"]
+    programs = {n: getattr(glyf[n], "program", None) for n in font.getGlyphOrder()}
+    bad = [n for n, p in programs.items() if p and has_x_hints(p.getAssembly())]
+    assert not bad, f"{len(bad)} glyphs: {bad[:10]}"
 
 
 @pytest.mark.parametrize("ext", ["ttf", "woff2"])
