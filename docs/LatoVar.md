@@ -12,16 +12,16 @@ The two versions have the same outlines at all weights. Use the full
 version on the desktop and as a web font with a static fallback: software
 without variable font support shows the default instance (Regular). Use the
 lite version as a web font when the file size is important: its WOFF2 files
-are about 18% smaller.
+are about 19% smaller.
 
 | File | TTF | WOFF2 |
 |---|---|---|
-| `LatoVar[wght]` | 1,304,776 B | 440,952 B |
-| `LatoVar-Italic[wght]` | 1,318,540 B | 472,748 B |
-| `LatoVarLite[wght]` | 1,179,532 B | 358,356 B |
-| `LatoVarLite-Italic[wght]` | 1,187,704 B | 382,452 B |
+| `LatoVar[wght]` | 1,147,728 B | 422,600 B |
+| `LatoVar-Italic[wght]` | 1,195,212 B | 460,064 B |
+| `LatoVarLite[wght]` | 1,022,480 B | 340,736 B |
+| `LatoVarLite-Italic[wght]` | 1,064,380 B | 371,256 B |
 
-The WOFF2 of the full version is 23% (upright) and 24% (italic) larger than the Lite version.
+The WOFF2 of the full version is 24% (upright and italic) larger than the Lite version.
 
 The fonts have one axis, `wght` 100–900, with nine named instances
 (Hairline, Thin, Light, Regular, Medium, Semibold, Bold, Heavy, Black).
@@ -53,7 +53,8 @@ uv run tools/latovar/pipeline.py all
 uv run pytest
 ```
 
-The full build takes about 1.5 minutes. The tests take about 3 minutes.
+The full build takes about 1.5 minutes. The tests take about 3 minutes, plus
+about 1.5 minutes for the Android tests if the Android SDK is installed.
 
 ## Steps
 
@@ -61,7 +62,7 @@ The full build takes about 1.5 minutes. The tests take about 3 minutes.
 |---|---|---|
 | `fl9` | `pipeline.py fl9` | Writes a build copy of each VFJ: without old TT hints, with the design fixes (`design_fixes.py`) and the LatoVar family name. FontLab 9 opens each copy, exports DesignSpace + UFO masters and a hinted "Variable TT", and quits. |
 | `reference` | `pipeline.py reference` | Decomposes glyphs with mixed components/contours in copies of the UFO masters. fontc builds an unhinted reference VF. |
-| `finalize` | `pipeline.py finalize` | Adds minimum-distance links to the hinting (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits and smart dropout control. Writes TTF and WOFF2. |
+| `finalize` | `pipeline.py finalize` | Removes the x hints and adds minimum-distance links (`hinting.py`). For the full version, moves the default to Regular. Sets the names, STAT (`wght` + `ital`), style bits, smart dropout control and the `gasp` grayscale bit. Writes TTF and WOFF2. |
 | `proof` | `pipeline.py proof` | Renders PNG proofs and copies the HTML specimen to `build/LatoVar/proof/`. |
 
 The VFJ sources in `sources/` do not change.
@@ -82,7 +83,34 @@ FontLab once, close the dialog, quit FontLab, and run the step again.
 - `quarternote-musical` (U+2669): advance 0. The fix sets 600 and centers the
   outline. Note: this glyph is a thin vertical line, not a quarter note.
 
+## No x hints
+
+FontLab rounds each vertical stem to full pixels. The stems share no widths:
+the glyph programs use no `cvt` values (no `MIRP`). Android uses the FreeType
+interpreter v35, which obeys these hints. Thus one line of text got uneven
+stems: at 28 px and wght 400, `H` got 3 px and `l` got 2 px.
+`hinting.remove_x_hints()` removes the x hints and keeps the y hints. macOS
+CoreText gives identical pixels before and after this change.
+
+The effect on Android: thin vertical strokes of the upright fonts are paler,
+because the x hints gave them a minimum width of one pixel. The highest
+coverage in the stem of the upright `l` (FreeType v35, maximum 255) was 255 in
+each of these cases before the change, and is now:
+
+| wght | 12 px | 16 px | 28 px |
+|---|---|---|---|
+| 100 | 35 | 51 | 63 |
+| 200 | 79 | 107 | 99 |
+| 300 | 143 | 155 | 195 |
+
+On Windows, the loss is mainly in GDI grayscale text (ClearType off). Refer to
+`tests/visual/windows/README.md`.
+
 ## Hinting at small sizes
+
+Limit: use weight 400 or more for text smaller than 14 px. The vertical stems
+and diagonals of weights 100-300 become faint at these sizes, and hints in y
+cannot prevent this.
 
 FontLab rounds the two edges of a thin horizontal stroke to the grid one by
 one, without a link between them. At 9–16 px and light weights, the two
@@ -111,11 +139,13 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 | `tools/latovar/fl9_export.vfpy` | Script that FontLab 9 runs |
 | `tools/latovar/fl9_run.py` | Starts FontLab 9, prepares the VFJ copies |
 | `tools/latovar/design_fixes.py` | Fixes for the design data in the VFJ copies |
-| `tools/latovar/hinting.py` | Minimum-distance links for the TrueType hinting |
+| `tools/latovar/hinting.py` | Removes the x hints, adds minimum-distance links |
+| `tools/windows/render.cs` | Renderer for the manual Windows test (GDI and DirectWrite) |
 | `tools/latovar/preflight.py` | Makes the UFO masters compatible for fontc |
 | `tools/latovar/reference.py` | fontc reference build |
 | `tools/latovar/finalize.py` | Names, STAT, default instance, style bits, WOFF2 |
 | `tools/latovar/proof.py`, `specimen.html` | Proofs |
+| `tools/latovar/android.py` | Renders in a temporary Android emulator, for the Android tests |
 | `tests/` | Tests; see `docs/testing.md` |
 | `tests/visual/baseline/` | Approved snapshot images |
 | `build/LatoVar/work/` | Intermediate files |
@@ -127,6 +157,7 @@ Hinting failures of the upright font at 9, 12 and 16 px (all mapped glyphs):
 uv run pytest                      # all tests
 uv run pytest -m "not font"        # unit tests only, no build necessary
 uv run pytest -m "not visual"      # without the raster tests
+uv run pytest -m "not android"     # without the Android emulator
 ```
 
 If an intentional change alters the snapshots, examine the new images and
