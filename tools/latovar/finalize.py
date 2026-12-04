@@ -1,7 +1,8 @@
 """Turn the hinted FontLab VF into the LatoVar release fonts.
 
 The step keeps outlines, OpenType Layout and the FontLab y hinting. It removes
-the x hinting and adds minimum-distance links (see hinting.py). It writes names for
+the x hinting, adds minimum-distance links and a thinner minimum stroke
+below weight 300 (see hinting.py). It writes names for
 the family of the style, a STAT table that links upright and italic, the
 OS/2 and head style bits, and a WOFF2 copy.
 """
@@ -169,6 +170,7 @@ def finalize(source: Path, style: Style) -> TTFont:
     set_style_bits(font, style.italic)
     add_smart_dropout(font)
     add_gasp_gray(font)
+    hinting.add_thin_minimum(font)  # after move_default: the cvar regions use the final default
     buildStatTable(font, stat_axes(style.italic), elidedFallbackName="Regular", macNames=False)
     font["name"].removeNames(platformID=1)
     font["name"].removeUnusedNames(font)

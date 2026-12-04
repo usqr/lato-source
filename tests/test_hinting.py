@@ -3,6 +3,7 @@
 import pytest
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import newTable
 from fontTools.ttLib.tables.ttProgram import Program
 
 import hinting
@@ -123,3 +124,62 @@ def test_remove_x_hints_rejects_other_vector_instructions(asm):
     """The rule knows only SVTCA. With other vectors it could remove y hints."""
     with pytest.raises(ValueError, match="vector"):
         hinting.remove_x_hints(bar_font([*asm, "IUP[0]", "IUP[1]"]))
+
+
+def test_replace_once_needs_exactly_one_match():
+    assert hinting.replace_once(["a", "b", "c"], ["b"], ["x", "y"]) == ["a", "x", "y", "c"]
+    with pytest.raises(ValueError, match="found 2"):
+        hinting.replace_once(["b", "b"], ["b"], ["x"])
+    with pytest.raises(ValueError, match="found 0"):
+        hinting.replace_once(["a"], ["b"], ["x"])
+
+
+def test_choose_puts_the_two_branches_in_if_else():
+    assert hinting.choose(["T"], ["A"], ["B"]) == ["T", "IF[ ]", "A", "ELSE[ ]", "B", "EIF[ ]"]
+
+
+def thin_font(asm: list[str]):
+    font = bar_font(asm)
+    font["maxp"].maxSizeOfInstructions = 0
+    font["prep"] = newTable("prep")
+    font["prep"].program = Program()
+    font["prep"].program.fromAssembly(["PUSHB[ ]", "1", "POP[ ]"])
+    return font
+
+
+def ops(program) -> list[str]:
+    return [line.split("\t")[0].strip() for line in program.getAssembly()]
+
+
+def test_thin_links_makes_rounded_links_conditional():
+    start = ["SVTCA[0]", "PUSHB[ ]", "0", "SRP0[ ]", "PUSHB[ ]", "1"]
+    font = thin_font([*start, "MDRP[01100]"])
+    test, push = ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"]
+    hinting.thin_links(font, test, push)
+    glyph = font["glyf"]["bar"].program
+    expected = [*start, *test, "IF[ ]", "MDRP[01000]", "ELSE[ ]", "MDRP[01100]", "EIF[ ]"]
+    assert ops(glyph) == ops(bar_font(expected)["glyf"]["bar"].program)
+    smd = [*test, "IF[ ]", *push, "SMD[ ]", "EIF[ ]"]
+    assert ops(font["prep"].program) == ["PUSHB[ ]", "1", "POP[ ]", *smd]
+    assert font["maxp"].maxSizeOfInstructions == len(glyph.getBytecode())
+
+
+def test_thin_links_keeps_links_without_rounding():
+    asm = ["SVTCA[0]", "PUSHB[ ]", "0", "SRP0[ ]", "PUSHB[ ]", "1", "MDRP[00100]"]
+    font = thin_font(asm)
+    expected = ops(font["glyf"]["bar"].program)
+    hinting.thin_links(font, ["PUSHB[ ]", "9", "RCVT[ ]"], ["PUSHB[ ]", "8", "RCVT[ ]"])
+    assert ops(font["glyf"]["bar"].program) == expected
+
+
+def test_add_weight_marker_rejects_a_font_with_cvar():
+    font = bar_font(ROUND_BOTH)
+    font["cvar"] = newTable("cvar")
+    with pytest.raises(ValueError, match="cvar"):
+        hinting.add_weight_marker(font)
+
+
+def test_add_thin_minimum_keeps_a_font_without_hinting_tables():
+    font = bar_font(ROUND_BOTH)
+    hinting.add_thin_minimum(font)
+    assert "cvar" not in font
