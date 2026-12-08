@@ -5,6 +5,7 @@ Unit tests run without a build. Tests marked 'font' need the built fonts:
 """
 
 import json
+import math
 from functools import cache
 
 import pytest
@@ -21,6 +22,19 @@ def pytest_collection_modifyitems(config, items):
         style = item.callspec.params.get("style") if hasattr(item, "callspec") else None
         if item.get_closest_marker("font") and style and not style.ttf.exists():
             item.add_marker(pytest.mark.skip(reason=f"{style.ttf.name} not built"))
+
+
+def scaled_cvt(value: int, ppem: int, upm: int) -> int:
+    """The cvt value that RCVT[ ] reads: in 1/64 pixel, rounded half away from zero."""
+    exact = abs(value) * ppem * 64 / upm
+    return int(math.copysign(math.floor(exact + 0.5), value))
+
+
+def stroke_minimum(marker: int, scale: int, ppem: int, upm: int) -> int:
+    """The SMD[ ] value from the prep: marker * 64 / scale + 64. DIV[ ] truncates toward zero."""
+    numerator, denominator = scaled_cvt(marker, ppem, upm) * 64, scaled_cvt(scale, ppem, upm)
+    quotient = abs(numerator) // abs(denominator)
+    return 64 + (quotient if (numerator < 0) == (denominator < 0) else -quotient)
 
 
 @pytest.fixture(params=STYLES, ids=lambda s: s.id)

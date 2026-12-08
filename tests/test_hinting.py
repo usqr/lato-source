@@ -7,6 +7,7 @@ from fontTools.ttLib import newTable
 from fontTools.ttLib.tables.ttProgram import Program
 
 import hinting
+from conftest import stroke_minimum
 
 # A bar from y=0 to y=20 with a point in the middle of each long edge.
 # Counter-clockwise (PostScript direction, as FontLab exports it): the ink is on
@@ -183,3 +184,10 @@ def test_add_thin_minimum_keeps_a_font_without_hinting_tables():
     font = bar_font(ROUND_BOTH)
     hinting.add_thin_minimum(font)
     assert "cvar" not in font
+
+
+@pytest.mark.parametrize("lightest", [-1705, -2000])
+def test_thin_scale_gives_the_lightest_minimum_at_each_ppem(lightest):
+    scale = hinting.thin_scale(lightest)
+    minimums = {stroke_minimum(lightest, scale, ppem, 2000) for ppem in range(6, 201)}
+    assert minimums == {64 - hinting.THIN_LOSS}

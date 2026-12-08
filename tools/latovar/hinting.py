@@ -201,6 +201,15 @@ def remove_x_hints(font: TTFont) -> int:
 # THIN_LIMIT. A second cvt value scales the marker to the minimum.
 
 
+def thin_scale(lightest_value: int) -> int:
+    """The cvt value that DIV[ ] uses to change the lightest marker into -THIN_LOSS.
+
+    RCVT[ ] rounds the marker and the scale separately, and DIV[ ] truncates toward zero.
+    Thus the exact quotient is -(THIN_LOSS + 0.5), half a unit from each integer.
+    """
+    return -lightest_value * 128 // (2 * THIN_LOSS + 1)
+
+
 def add_weight_marker(font: TTFont) -> tuple[list[str], list[str]]:
     """Add the marker and the scale to the cvt table, and the cvar table.
 
@@ -217,7 +226,7 @@ def add_weight_marker(font: TTFont) -> tuple[list[str], list[str]]:
     index = len(values)
     delta = round(-value / abs(peak))
     lightest_value = value if light else value + delta
-    values.extend((value, -lightest_value * 64 // THIN_LOSS))
+    values.extend((value, thin_scale(lightest_value)))
     region = (0, 1.0, 1.0) if light else (-1.0, -1.0, 0)
     cvar = font["cvar"] = newTable("cvar")
     cvar.majorVersion, cvar.minorVersion = 1, 0
